@@ -521,3 +521,35 @@ def test_independent_variable_large_integers_v1(validator_v1, capsys):
     assert lines[2].strip().endswith("in 'independent_variables[0].values[4]'")
     assert "'value' must be between 'low' and 'high'" in lines[3]
     assert lines[3].strip().endswith("in 'independent_variables[0].values[5].value'")
+
+
+def test_control_characters_v1(validator_v1, tmp_path, capsys):
+    """
+    Tests the DataFileValidator V1 against LaTeX with unescaped backslashes in double quotes
+    """
+    file = str(tmp_path / 'control_characters.yaml')
+    with open(file, 'w') as f:
+        f.write(r"""
+independent_variables:
+- header: {name: "$m_{t\bar{t}}$", units: GeV}
+  values:
+  - {low: 0, high: 1}
+dependent_variables:
+- header: {name: '$m_{t\bar{t}}$'}
+  qualifiers:
+  - {name: "$\\eta$", value: "$\eta$"}
+  values:
+  - {value: 1, errors: [{symerror: 0.1, label: "$\frac{1}{2}$"}]}
+""")
+    is_valid = validator_v1.validate(file_path=file)
+    validator_v1.print_errors(file)
+
+    assert not is_valid
+    out, err = capsys.readouterr()
+    lines = [line.strip() for line in out.splitlines()]
+    message = "error - Control character %r is not allowed, check that backslashes are escaped: %r in '%s'"
+    assert lines == [
+        message % ("\x08", "$m_{t\x08ar{t}}$", "independent_variables[0].header.name"),
+        message % ("\x1b", "$\x1bta$", "dependent_variables[0].qualifiers[0].value"),
+        message % ("\x0c", "$\x0crac{1}{2}$", "dependent_variables[0].values[0].errors[0].label"),
+    ]

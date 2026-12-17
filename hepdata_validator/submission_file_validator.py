@@ -97,6 +97,9 @@ class SubmissionFileValidator(Validator):
                 except ValidationError as ve:
                     self.add_validation_error(file_path, ve)
 
+                if self.schema_version >= packaging_version.parse("1.1.0"):
+                    self.check_control_characters(file_path, data_item)
+
             if not has_submission_doc and self.schema_version >= packaging_version.parse("1.1.0"):
                 # It's possible that all data items match the additional_file_section_schema
                 # just by having properties that don't match any items in there. So we need
