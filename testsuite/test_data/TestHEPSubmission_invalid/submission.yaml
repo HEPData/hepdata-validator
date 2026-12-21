@@ -40,7 +40,7 @@ keywords: # used for searching, possibly multiple values for each keyword
 data_file: data1.yaml
 data_license: # (optional) you can specify a license for the data
   name: "GPL 2"
-  url: "url for license"
+  url: "https://creativecommons.org/publicdomain/zero/1.0/"
   description: "Tell me about it. This can appear in the main record display" # (optional)
 additional_resources: # (optional)
   - location: "analysis_script.py"
@@ -51,7 +51,7 @@ additional_resources: # (optional)
     description: "Some file"
     license: # (optional)
       name: 'GPL 2'
-      url: "url for license"
+      url: "https://creativecommons.org/publicdomain/zero/1.0/"
       description: "Tell me about it. This can appear in the main record display" # (optional)
 ---
 # This is not a table

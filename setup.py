@@ -50,7 +50,7 @@ setup(
     extras_require=extras_require,
     install_requires=[
         "click",
-        "jsonschema",
+        "jsonschema[format]",
         "packaging",
         "pyyaml>=5.4.1",
         "requests",

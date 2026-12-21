@@ -6,14 +6,19 @@
   "items": {
     "type": "object",
     "properties": {
-      "location": { "type": "string", "maxLength": 256 },
+      "location": {
+        "type": "string",
+        "maxLength": 256,
+        "if": { "pattern": "^http" },
+        "then": { "format": "uri" }
+      },
       "description": { "type": "string" },
       "type": { "type": "string", "maxLength": 64 },
       "license": {
         "type": "object",
         "properties": {
           "name": { "type": "string", "maxLength": 256 },
-          "url": { "type": "string", "maxLength": 256 },
+          "url": { "type": "string", "maxLength": 256, "format": "uri" },
           "description": { "type": "string" }
         },
         "required": [ "name", "url" ],
