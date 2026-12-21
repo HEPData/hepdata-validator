@@ -184,7 +184,7 @@ def test_invalid_license_submission_yaml_v1(validator_v1, data_path, capsys):
     lines = out.splitlines()
     assert len(lines) == 3
     assert lines[0].strip() == "error - None is not of type 'string' in 'data_license.name' (expected: {'type': 'string', 'maxLength': 256})"
-    assert lines[1].strip() == "error - None is not of type 'string' in 'data_license.url' (expected: {'type': 'string', 'maxLength': 256})"
+    assert lines[1].strip() == "error - None is not of type 'string' in 'data_license.url' (expected: {'type': 'string', 'maxLength': 256, 'format': 'uri'})"
     assert lines[2].strip() == "error - None is not of type 'string' in 'data_license.description' (expected: {'type': 'string'})"
 
 
@@ -425,3 +425,61 @@ def test_data_file_extension_invalid_v1(validator_v1, data_file):
     messages = validator_v1.get_messages(file)
     assert len(messages) == 1
     assert messages[0].message == "{!r}: the file extension should be .yaml or .json in 'data_file'".format(data_file)
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://atlas.web.cern.ch/Atlas/GROUPS/PHYSICS/PAPERS/STDM-2020-01",
+        "http://example.com/resource",
+        "script.py",
+        "local file with spaces.pdf",
+    ],
+)
+def test_additional_resources_location_valid_v1(validator_v1, location):
+    file = f"submission_loc_{location}.yaml"
+    docs = [
+        {"additional_resources": [{"description": "resource", "location": location}]},
+        _table_doc("data1.yaml"),
+    ]
+    assert validator_v1.validate(file_path=file, data=docs) is True
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "https://atlas.web.cern.ch/Atlas/GROUPS/PHYSICS/PAPERS/STDM-2020-01 :2024",
+        "http://example.com/invalid path",
+    ],
+)
+def test_additional_resources_location_invalid_uri_v1(validator_v1, location):
+    file = f"submission_bad_loc_{location}.yaml"
+    docs = [
+        {"additional_resources": [{"description": "resource", "location": location}]},
+        _table_doc("data1.yaml"),
+    ]
+    assert validator_v1.validate(file_path=file, data=docs) is False
+    messages = validator_v1.get_messages(file)
+    assert len(messages) == 1
+    assert "is not a 'uri'" in messages[0].message
+
+
+def test_license_and_data_schema_invalid_uri_v1(validator_v1):
+    file = "submission_bad_uris.yaml"
+    table = _table_doc("data1.yaml")
+    table["data_schema"] = "https://example.com/bad schema.json"
+    table["data_license"] = {"name": "CC0", "url": "not a valid uri"}
+    table["additional_resources"] = [
+        {
+            "description": "web page",
+            "location": "https://example.com/ok",
+            "license": {"name": "CC0", "url": "https://example.com/bad license"},
+        }
+    ]
+    docs = [{"comment": "General information"}, table]
+    assert validator_v1.validate(file_path=file, data=docs) is False
+    messages = [m.message for m in validator_v1.get_messages(file)]
+    assert len(messages) == 3
+    assert any("in 'data_schema'" in m and "is not a 'uri'" in m for m in messages)
+    assert any("in 'data_license.url'" in m and "is not a 'uri'" in m for m in messages)
+    assert any("in 'additional_resources[0].license.url'" in m and "is not a 'uri'" in m for m in messages)
