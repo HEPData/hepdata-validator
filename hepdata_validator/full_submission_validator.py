@@ -120,11 +120,11 @@ class FullSubmissionValidator(Validator):
                     )
                     return False
                 self.single_yaml_file = True
-                self.directory = None
+                self.temp_directory = tempfile.mkdtemp()
+                self.directory = self.temp_directory
 
                 if file.endswith('.yaml.gz'):
                     # Try extracting file to a temp dir
-                    self.temp_directory = tempfile.mkdtemp()
                     unzipped_path = os.path.join(self.temp_directory, os.path.basename(file[:-3]))
                     try:
                         with gzip.GzipFile(file, 'rb') as gzip_file:
@@ -137,7 +137,6 @@ class FullSubmissionValidator(Validator):
                         return False
 
                     self.submission_file_path = unzipped_path
-                    self.directory = self.temp_directory
                 else:
                     self.submission_file_path = file
 
@@ -251,11 +250,12 @@ class FullSubmissionValidator(Validator):
 
     def _create_data_files(self, docs):
         for doc in docs:
+            if not doc:
+                continue
             if 'name' in doc:
                 file_name = doc['name'].replace(' ', '_').replace('/', '-') + '.yaml'
                 doc['data_file'] = file_name
-                if self.directory:
-                    file_name = os.path.join(self.directory, file_name)
+                file_name = os.path.join(self.directory, file_name)
                 with open(file_name, 'w') as data_file:
                     yaml.dump({'independent_variables': doc.pop('independent_variables', None),
                                'dependent_variables': doc.pop('dependent_variables', None)}, data_file, Dumper=YamlDumper)
@@ -301,10 +301,7 @@ class FullSubmissionValidator(Validator):
                 return False
 
             # Extract data file from YAML document.
-            if self.directory:
-                data_file_path = os.path.join(self.directory, doc['data_file'])
-            else:
-                data_file_path = doc['data_file']
+            data_file_path = os.path.join(self.directory, doc['data_file'])
 
             if not self.single_yaml_file:
                 self.included_files.append(data_file_path)
@@ -385,10 +382,6 @@ class FullSubmissionValidator(Validator):
                     self.valid_files[type].append((doc['data_schema'], user_data_file_path))
                 else:
                     self.valid_files[type].append(user_data_file_path)
-
-            # For single YAML file, clean up by removing temporary data_file created above.
-            if self.single_yaml_file and not self.temp_directory:
-                os.remove(doc['data_file'])
 
         return is_valid_submission_doc
 

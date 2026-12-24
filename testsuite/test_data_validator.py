@@ -553,3 +553,62 @@ dependent_variables:
         message % ("\x1b", "$\x1bta$", "dependent_variables[0].qualifiers[0].value"),
         message % ("\x0c", "$\x0crac{1}{2}$", "dependent_variables[0].values[0].errors[0].label"),
     ]
+
+
+@pytest.mark.parametrize(
+    "error_entry,expected_raw,expected_path",
+    [
+        ({"symerror": "%"}, "%", "dependent_variables.values[0].errors[0].symerror"),
+        ({"symerror": "%%%"}, "%%%", "dependent_variables.values[0].errors[0].symerror"),
+        ({"symerror": "5%%"}, "5%%", "dependent_variables.values[0].errors[0].symerror"),
+        ({"symerror": "1%2%"}, "1%2%", "dependent_variables.values[0].errors[0].symerror"),
+        ({"symerror": "%5"}, "%5", "dependent_variables.values[0].errors[0].symerror"),
+        ({"asymerror": {"plus": "%", "minus": 0.1}}, "%", "dependent_variables.values[0].errors[0].asymerror.plus"),
+        ({"asymerror": {"plus": 0.1, "minus": "2%%"}}, "2%%", "dependent_variables.values[0].errors[0].asymerror.minus"),
+    ],
+)
+def test_invalid_percent_errors_v1(error_entry, expected_raw, expected_path):
+    """
+    Tests that malformed '%' error values (bare '%', multiple '%', leading/internal '%') are rejected.
+    """
+    validator = DataFileValidator()
+    data = {
+        "independent_variables": [{"header": {"name": "x"}, "values": [{"value": 1.0}]}],
+        "dependent_variables": [
+            {"header": {"name": "y"}, "values": [{"value": 2.0, "errors": [error_entry]}]}
+        ],
+    }
+    file_path = "invalid_percent_error.yaml"
+    assert validator.validate(file_path=file_path, data=data) is False
+    messages = validator.get_messages(file_path)
+    assert len(messages) == 1
+    assert (
+        messages[0].message
+        == f"Invalid error value {expected_raw}: value must be a number (possibly ending in %) in '{expected_path}'"
+    )
+
+
+def test_valid_single_trailing_percent_and_empty_asymerror_v1():
+    """
+    Tests that valid single trailing '%' errors and one-sided empty asymerrors remain accepted.
+    """
+    validator = DataFileValidator()
+    data = {
+        "independent_variables": [{"header": {"name": "x"}, "values": [{"value": 1.0}]}],
+        "dependent_variables": [
+            {
+                "header": {"name": "y"},
+                "values": [
+                    {
+                        "value": 2.0,
+                        "errors": [
+                            {"symerror": "5%"},
+                            {"asymerror": {"plus": "2.5%", "minus": ""}},
+                            {"asymerror": {"plus": "", "minus": "-1.5%"}},
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    assert validator.validate(file_path="valid_percent_error.yaml", data=data) is True

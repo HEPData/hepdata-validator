@@ -26,7 +26,7 @@ import abc
 import os
 import re
 
-from jsonschema import ValidationError
+from jsonschema import FormatChecker, ValidationError
 from jsonschema.validators import validator_for
 from jsonschema.exceptions import by_relevance
 from packaging import version as packaging_version
@@ -116,6 +116,7 @@ class Validator(object):
         # Create validator ourselves so we can tweak the errors
         cls = validator_for(schema)
         cls.check_schema(schema)
+        kwargs.setdefault("format_checker", FormatChecker())
         v = cls(schema, **kwargs)
 
         if not sort_fn:

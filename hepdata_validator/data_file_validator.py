@@ -338,18 +338,22 @@ class DataFileValidator(Validator):
         :param error: uncertainty from either 'symerror' or 'asymerror'
         :return: error as a float if possible, otherwise the original string
         """
+        raw_error = error
         if isinstance(error, str):
-            error = error.replace('%', '')  # strip percentage symbol
+            if error == '':  # empty string is allowed in some circumstances
+                return ''
+            if error.endswith('%'):
+                error = error[:-1]  # strip single trailing percentage symbol
         try:
             error = float(error)
         except ValueError:
-            if error != '':  # empty string is allowed in some circumstances
-                validation_error = ValidationError(
-                    f"Invalid error value {error}: value must be a number (possibly ending in %)",
-                    path=path,
-                    instance=instance
-                )
-                self.add_validation_error(file_path, validation_error)
+            validation_error = ValidationError(
+                f"Invalid error value {raw_error}: value must be a number (possibly ending in %)",
+                path=path,
+                instance=instance
+            )
+            self.add_validation_error(file_path, validation_error)
+            return raw_error
 
         return error
 

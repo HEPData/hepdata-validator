@@ -6,8 +6,8 @@ additional_resources:
   - location: "https://github.com/HEPData/hepdata"
     description: "Full source code for creating this data"
     license:
-      name: 'GPL 2'
-      url: 'somewhere over the rainbow...'
+      name: 'GPLv3'
+      url: 'https://www.gnu.org/licenses/gpl-3.0.en.html'
       description: blah
 
 modifications: # what, by whom and when encoded or changed
@@ -49,16 +49,16 @@ keywords: # used for searching, possibly multiple values for each keyword
   - { name: cmenergies, values: [7000]}
 data_file: data1.yaml
 data_license:
-  name: 'GPL 2'
-  url: 'some url'
+  name: 'GPLv3'
+  url: 'https://www.gnu.org/licenses/gpl-3.0.en.html'
 additional_resources:
   - location: "https://github.com/HEPData/hepdata"
     description: "Full source code for creating this data"
   - location: "https://github.com/HEPData/hepdata"
     description: "Full source code for creating this data"
     license:
-      name: 'GPL 2'
-      url: 'some url'
+      name: 'GPLv3'
+      url: 'https://www.gnu.org/licenses/gpl-3.0.en.html'
 ---
 # This is Table 2.
 name: "Table 2"

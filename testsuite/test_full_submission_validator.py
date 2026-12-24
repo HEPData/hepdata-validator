@@ -401,3 +401,58 @@ def test_v0_schema(validator_v1, validator_v0, data_path, capsys):
     # Should be valid with v0 validator
     is_valid = validator_v0.validate(directory=submission_dir)
     assert is_valid
+
+
+def test_single_yaml_empty_document_and_no_cwd_leak(validator_v1, tmp_path, monkeypatch):
+    """
+    Tests that validating a single YAML file with an empty YAML document
+    (e.g. trailing '---') succeeds and does not write or leak temporary files in CWD.
+    """
+    single_yaml = tmp_path / "single.yaml"
+    single_yaml.write_text(
+        "comment: test\n"
+        "---\n"
+        "name: Table 1\n"
+        "description: desc\n"
+        "keywords: []\n"
+        "independent_variables:\n"
+        "- header: {name: x}\n"
+        "  values: [{value: 1}]\n"
+        "dependent_variables:\n"
+        "- header: {name: y}\n"
+        "  values: [{value: 2}]\n"
+        "---\n"
+    )
+    existing_file = tmp_path / "Table_1.yaml"
+    existing_file.write_text("original content\n")
+
+    monkeypatch.chdir(tmp_path)
+    is_valid = validator_v1.validate(file=str(single_yaml))
+    assert is_valid
+    assert validator_v1.valid_files == {SchemaType.SINGLE_YAML: [str(single_yaml)]}
+    assert existing_file.read_text() == "original content\n"
+    assert sorted(os.listdir(tmp_path)) == ["Table_1.yaml", "single.yaml"]
+
+
+def test_invalid_single_yaml_no_cwd_leak(validator_v1, tmp_path, monkeypatch):
+    """
+    Tests that an invalid single YAML file failing submission validation does not leak
+    temporary '<table_name>.yaml' files into CWD.
+    """
+    invalid_single = tmp_path / "invalid_single.yaml"
+    invalid_single.write_text(
+        "comment: test\n"
+        "---\n"
+        "name: Table 1\n"
+        "independent_variables:\n"
+        "- header: {name: x}\n"
+        "  values: [{value: 1}]\n"
+        "dependent_variables:\n"
+        "- header: {name: y}\n"
+        "  values: [{value: 2}]\n"
+    )
+
+    monkeypatch.chdir(tmp_path)
+    is_valid = validator_v1.validate(file=str(invalid_single))
+    assert not is_valid
+    assert sorted(os.listdir(tmp_path)) == ["invalid_single.yaml"]
