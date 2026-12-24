@@ -523,6 +523,73 @@ def test_independent_variable_large_integers_v1(validator_v1, capsys):
     assert lines[3].strip().endswith("in 'independent_variables[0].values[5].value'")
 
 
+def test_control_characters_v1(validator_v1, tmp_path, capsys):
+    """
+    Tests the DataFileValidator V1 against LaTeX with unescaped backslashes in double quotes
+    """
+    file = str(tmp_path / 'control_characters.yaml')
+    with open(file, 'w') as f:
+        f.write(r"""
+independent_variables:
+- header: {name: "$m_{t\bar{t}}$", units: GeV}
+  values:
+  - {low: 0, high: 1}
+dependent_variables:
+- header: {name: '$m_{t\bar{t}}$'}
+  qualifiers:
+  - {name: "$\\eta$", value: "$\eta$"}
+  values:
+  - {value: 1, errors: [{symerror: 0.1, label: "$\frac{1}{2}$"}]}
+""")
+    is_valid = validator_v1.validate(file_path=file)
+    validator_v1.print_errors(file)
+
+    assert not is_valid
+    out, err = capsys.readouterr()
+    lines = [line.strip() for line in out.splitlines()]
+    message = "error - Control character %r is not allowed, check that backslashes are escaped: %r in '%s'"
+    assert lines == [
+        message % ("\x08", "$m_{t\x08ar{t}}$", "independent_variables[0].header.name"),
+        message % ("\x1b", "$\x1bta$", "dependent_variables[0].qualifiers[0].value"),
+        message % ("\x0c", "$\x0crac{1}{2}$", "dependent_variables[0].values[0].errors[0].label"),
+    ]
+
+
+def test_control_characters_in_keys(validator_v1):
+    """
+    Tests that mapping keys are checked too, reported at the mapping that holds them
+    """
+    validator_v1.check_control_characters("file.yaml", {"extra": {"$t\bar{t}$": 1, "ok": "fine"}})
+    messages = [m.message for m in validator_v1.get_messages("file.yaml")]
+    assert messages == [
+        "Control character '\\x08' is not allowed, check that backslashes are escaped: '$t\\x08ar{t}$' in 'extra'"
+    ]
+
+
+def test_control_characters_cyclic_alias(validator_v1, tmp_path):
+    """
+    Tests that a YAML alias to a list it is part of gives a validation error, not a RecursionError
+    """
+    file = str(tmp_path / 'cyclic.yaml')
+    with open(file, 'w') as f:
+        f.write("""
+independent_variables:
+- header: {name: x}
+  values:
+  - {value: 1}
+dependent_variables:
+- header: {name: y}
+  qualifiers: &q
+  - {name: q, value: *q}
+  values:
+  - {value: 1}
+""")
+    assert not validator_v1.validate(file_path=file)
+    messages = [m.message for m in validator_v1.get_messages(file)]
+    assert len(messages) == 1
+    assert "in 'dependent_variables[0].qualifiers[0].value'" in messages[0]
+
+
 @pytest.mark.parametrize(
     "error_entry,expected_raw,expected_path",
     [

@@ -1,7 +1,9 @@
 import os
+import sys
+import unicodedata
 import pytest
 import yaml
-from hepdata_validator import VALID_SCHEMA_VERSIONS, YamlLoader
+from hepdata_validator import CONTROL_CHARACTERS, VALID_SCHEMA_VERSIONS, YamlLoader
 from hepdata_validator.submission_file_validator import SubmissionFileValidator
 
 
@@ -425,6 +427,53 @@ def test_data_file_extension_invalid_v1(validator_v1, data_file):
     messages = validator_v1.get_messages(file)
     assert len(messages) == 1
     assert messages[0].message == "{!r}: the file extension should be .yaml or .json in 'data_file'".format(data_file)
+
+
+def _submission_with_descriptions(*descriptions):
+    for i, description in enumerate(descriptions, 1):
+        yield {
+            "name": f"Table {i}",
+            "description": description,
+            "keywords": [],
+            "data_file": f"data{i}.yaml",
+        }
+
+
+def test_control_characters_v1(validator_v1, capsys):
+    """
+    Tests the SubmissionFileValidator V1 against control characters, with one error per string
+    """
+    file = 'control_characters.yaml'
+    docs = [{"comment": "a" * 50 + "\x07bs{V_{tq}}" + "b" * 50},
+            *_submission_with_descriptions("$c\x08ar{c}$ and $b\x08ar{b}$", "line\r\n\tanother line é")]
+    is_valid = validator_v1.validate(file_path=file, data=docs)
+    validator_v1.print_errors(file)
+
+    assert not is_valid
+    out, err = capsys.readouterr()
+    lines = [line.strip() for line in out.splitlines()]
+    message = "error - Control character %r is not allowed, check that backslashes are escaped: %r in '%s'"
+    assert lines == [
+        message % ("\x07", "a" * 20 + "\x07bs{V_{tq}}" + "b" * 10, "comment"),
+        message % ("\x08", "$c\x08ar{c}$ and $b\x08ar{b}$"[:23], "description"),
+    ]
+
+
+def test_control_characters_v0(validator_v0):
+    """
+    Tests that old submissions are not checked for control characters
+    """
+    docs = list(_submission_with_descriptions("$c\x08ar{c}$"))
+    assert validator_v0.validate(file_path='control_characters.yaml', data=docs)
+
+
+def test_control_characters_pattern():
+    """
+    Tests that the pattern matches all control characters except for tab, newline and carriage return
+    """
+    matched = {c for c in map(chr, range(sys.maxunicode + 1)) if CONTROL_CHARACTERS.match(c)}
+    control = {c for c in map(chr, range(sys.maxunicode + 1)) if unicodedata.category(c) == 'Cc'}
+    assert matched == control - set('\t\n\r')
 
 
 @pytest.mark.parametrize(

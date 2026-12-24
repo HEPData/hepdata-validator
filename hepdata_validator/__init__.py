@@ -24,8 +24,9 @@
 
 import abc
 import os
+import re
 
-from jsonschema import FormatChecker
+from jsonschema import FormatChecker, ValidationError
 from jsonschema.validators import validator_for
 from jsonschema.exceptions import by_relevance
 from packaging import version as packaging_version
@@ -54,6 +55,9 @@ LATEST_SCHEMA_VERSION = VALID_SCHEMA_VERSIONS[0]
 
 RAW_SCHEMAS_URL = 'https://raw.githubusercontent.com/HEPData/hepdata-validator/' \
     + __version__ + '/hepdata_validator/schemas'
+
+# Control characters (Unicode category 'Cc') except for the whitespace characters \t, \n and \r
+CONTROL_CHARACTERS = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]')
 
 class Validator(object):
     """
@@ -122,6 +126,46 @@ class Validator(object):
         for error in v.iter_errors(data):
             best = sorted([error] + error.context, key=sort_fn)[0]
             self.add_validation_error(file_path, best)
+
+    def check_control_characters(self, file_path, data, path=(), _containers=None):
+        r"""
+        Check that strings, including mapping keys, do not contain control
+        characters other than whitespace. They mostly come from LaTeX in a
+        double-quoted YAML string, for example "$t\bar{t}$", where "\b" is read
+        as a backspace.
+
+        :param file_path: path to file being checked
+        :param data: YAML object (or part of it) to check
+        :param path: location of data in the YAML document
+        """
+        if isinstance(data, (dict, list)):
+            # A YAML alias can make a list or mapping contain itself
+            containers = _containers or set()
+            if id(data) in containers:
+                return
+            containers.add(id(data))
+            if isinstance(data, dict):
+                for key, value in data.items():
+                    if isinstance(key, str):
+                        self._check_string(file_path, key, path)
+                    self.check_control_characters(file_path, value, (*path, str(key)), containers)
+            else:
+                for i, value in enumerate(data):
+                    self.check_control_characters(file_path, value, (*path, i), containers)
+            containers.discard(id(data))
+        elif isinstance(data, str):
+            self._check_string(file_path, data, path)
+
+    def _check_string(self, file_path, text, path):
+        match = CONTROL_CHARACTERS.search(text)
+        if match:
+            # Only show the text around the character, as a comment can be long
+            context = text[max(match.start() - 20, 0):match.end() + 20]
+            self.add_validation_error(file_path, ValidationError(
+                "Control character %r is not allowed, check that backslashes are escaped: %r" % (match.group(), context),
+                path=path,
+                instance=text
+            ))
 
     def has_errors(self, file_name):
         """

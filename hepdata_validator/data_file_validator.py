@@ -151,6 +151,9 @@ class DataFileValidator(Validator):
                             message=f"An unexpected error occurred whilst validating {file_path}. Please contact info@hepdata.net if this issue recurs.",
                         ))  #pragma: no cover
 
+            if self.schema_version >= packaging_version.parse("1.1.0"):
+                self.check_control_characters(file_path, data)
+
         except UnsupportedDataSchemaException as ex:
             self.add_validation_message(ValidationMessage(
                 file=file_path,
