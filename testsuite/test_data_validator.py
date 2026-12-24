@@ -555,6 +555,41 @@ dependent_variables:
     ]
 
 
+def test_control_characters_in_keys(validator_v1):
+    """
+    Tests that mapping keys are checked too, reported at the mapping that holds them
+    """
+    validator_v1.check_control_characters("file.yaml", {"extra": {"$t\bar{t}$": 1, "ok": "fine"}})
+    messages = [m.message for m in validator_v1.get_messages("file.yaml")]
+    assert messages == [
+        "Control character '\\x08' is not allowed, check that backslashes are escaped: '$t\\x08ar{t}$' in 'extra'"
+    ]
+
+
+def test_control_characters_cyclic_alias(validator_v1, tmp_path):
+    """
+    Tests that a YAML alias to a list it is part of gives a validation error, not a RecursionError
+    """
+    file = str(tmp_path / 'cyclic.yaml')
+    with open(file, 'w') as f:
+        f.write("""
+independent_variables:
+- header: {name: x}
+  values:
+  - {value: 1}
+dependent_variables:
+- header: {name: y}
+  qualifiers: &q
+  - {name: q, value: *q}
+  values:
+  - {value: 1}
+""")
+    assert not validator_v1.validate(file_path=file)
+    messages = [m.message for m in validator_v1.get_messages(file)]
+    assert len(messages) == 1
+    assert "in 'dependent_variables[0].qualifiers[0].value'" in messages[0]
+
+
 @pytest.mark.parametrize(
     "error_entry,expected_raw,expected_path",
     [
