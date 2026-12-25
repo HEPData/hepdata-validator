@@ -1,4 +1,5 @@
 import os
+import zipfile
 
 from click.testing import CliRunner
 import pytest
@@ -42,6 +43,20 @@ def test_valid_submission_zip(data_path, cli_runner):
     assert lines[1].endswith("/submission.yaml is valid HEPData submission YAML.")
     for i in list(range(1, 8)):
         assert lines[i+1].endswith(f'data{i}.yaml is valid HEPData data YAML.')
+
+
+def test_zip_without_submission_yaml(data_path, cli_runner, tmp_path, monkeypatch):
+    # An archive without a submission.yaml must be invalid, even when the
+    # current directory (the default for --directory) holds a valid submission.
+    archive = tmp_path / 'no_submission.zip'
+    with zipfile.ZipFile(archive, 'w') as zip_file:
+        zip_file.writestr('README.txt', 'not a submission')
+    monkeypatch.chdir(os.path.join(data_path, 'TestHEPSubmission'))
+    result = cli_runner.invoke(validate, ['-a', str(archive)])
+    assert result.exit_code == 1
+    assert result.output == f"""ERROR: {archive} is invalid.
+	 error - No submission.yaml file found in submission.
+"""
 
 
 def test_valid_single_yaml(data_path, cli_runner):

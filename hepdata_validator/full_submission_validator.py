@@ -101,7 +101,11 @@ class FullSubmissionValidator(Validator):
                     )
                     return False
 
-                # Find submission.yaml in extracted directory
+                # Find submission.yaml in extracted directory. Ignore the
+                # `directory` argument, so that an archive without a
+                # submission.yaml is not reported as valid because of the
+                # files in that directory (the CLI always passes '.').
+                self.directory = None
                 for dir_name, _, files in os.walk(self.temp_directory):
                     for filename in files:
                         if filename == 'submission.yaml':
