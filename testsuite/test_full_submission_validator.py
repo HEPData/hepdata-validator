@@ -170,7 +170,18 @@ def test_missing_submission(validator_v1, data_path, capsys):
 
     # Zip without submission.yaml
     file = os.path.join(data_path, 'valid_submission.zip')
-    validator_v1.validate(archive=file)
+    is_valid = validator_v1.validate(archive=file)
+    assert not is_valid
+    assert validator_v1.valid_files == {}
+    validator_v1.print_errors(file)
+    out, err = capsys.readouterr()
+    lines = out.splitlines()
+    assert lines[0].strip() == "error - No submission.yaml file found in submission."
+
+    # Zip without submission.yaml, with a directory that has a valid submission
+    validator_v1.clear_all()
+    directory = os.path.join(data_path, 'TestHEPSubmission')
+    is_valid = validator_v1.validate(directory=directory, archive=file)
     assert not is_valid
     assert validator_v1.valid_files == {}
     validator_v1.print_errors(file)
