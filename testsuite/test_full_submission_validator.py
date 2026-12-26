@@ -1,7 +1,5 @@
 import os
 
-import platform
-
 import pytest
 
 from hepdata_validator.full_submission_validator import FullSubmissionValidator, SchemaType
@@ -286,7 +284,8 @@ def test_invalid_data_directory(validator_v1, data_path, capsys):
     assert errors[expected_file_names[4]][1].message == "._data10.yaml might be a file created by tar on MacOS. Set COPYFILE_DISABLE=1 before creating the archive."
     assert errors[expected_file_names[4]][1].level == 'hint'
     assert errors[expected_file_names[5]][0].message == "._data11.yaml is not referenced in the submission."
-    size_of_data11_yaml = '12580000' if platform.system() == 'Windows' else '12180000'
+    # Git's checkout settings determine the line endings and thus the file size.
+    size_of_data11_yaml = os.stat(expected_file_names[6]).st_size
     assert errors[expected_file_names[6]][0].message == f"Size of data_file 'data11.yaml' ({size_of_data11_yaml} bytes) is bigger than the limit of 10485760 bytes. Try adding the file as an additional_resource instead."
 
 
