@@ -25,6 +25,10 @@ jobs:
             python-version: '3.8'
           - runner: 'ubuntu-24.04'
             python-version: '3.9'
+          - runner: 'macos-latest'
+            python-version: '3.14'
+          - runner: 'windows-latest'
+            python-version: '3.14'
 
     steps:
     - uses: actions/checkout@v7
@@ -38,16 +42,18 @@ jobs:
         pip install --ignore-installed -e .[tests]
     - name: Run tests without libyaml
       run: |
-        USE_LIBYAML=False pytest testsuite
+        pytest testsuite
       env:
         COVERAGE_FILE: '.coverage_nolibyaml'
+        USE_LIBYAML: 'False'
     - name: Run tests with libyaml
       run: |
-        USE_LIBYAML=True pytest testsuite
+        pytest testsuite
       env:
         COVERAGE_FILE: '.coverage_libyaml'
+        USE_LIBYAML: 'True'
     - name: Run coveralls
-      if: startsWith(matrix.python-version, '3.14')
+      if: startsWith(matrix.python-version, '3.14') && startswith(matrix.runner, 'ubuntu')
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         COVERALLS_SERVICE_NAME: github

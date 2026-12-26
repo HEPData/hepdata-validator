@@ -251,7 +251,7 @@ def test_io_error_submission_yaml_v1(validator_v1, data_path, capsys):
 
     assert is_valid is False
     out, err = capsys.readouterr()
-    assert out.strip() == "error - [Errno 2] No such file or directory: '%s'" % file
+    assert out.strip() == f"error - [Errno 2] No such file or directory: {file!r}"
 
 
 def test_invalid_schema_version():

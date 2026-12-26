@@ -1,7 +1,6 @@
 import json
 import os
 import pytest
-import shutil as sh
 from hepdata_validator.schema_downloader import HTTPSchemaDownloader
 from hepdata_validator.schema_resolver import DummySchemaResolver
 from requests.exceptions import HTTPError
@@ -148,21 +147,21 @@ def test_http_downloader_save_existing_schema(http_downloader):
     assert json.loads(file_content) == schema_spec_1
 
 
-def test_http_downloader_invalid_schema_folder(http_downloader):
+def test_http_downloader_invalid_schema_folder(http_downloader, tmp_path, monkeypatch):
     """
     Tests the HTTPSchemaDownloader with an invalid folder
     """
 
-    expected_folder = http_downloader.schemas_path
-
-    # Create folder with restrictive permissions
-    sh.rmtree(expected_folder)
-    os.makedirs(expected_folder, mode=0o400)
+    folder = tmp_path / "schemas"
+    folder.mkdir(mode=0o400)
+    if os.access(folder, os.W_OK):
+        # Windows ignores the POSIX mode. Block directory creation with a file instead.
+        folder.rmdir()
+        folder.touch()
+    monkeypatch.setattr(http_downloader, "schemas_path", str(folder))
 
     schema_name = "dummy.json"
     schema_spec = {"key_1": "value_1", "key_2": "value_2"}
 
     with pytest.raises(OSError):
         http_downloader.save_locally(schema_name, schema_spec, overwrite=True)
-
-    sh.rmtree(expected_folder)
