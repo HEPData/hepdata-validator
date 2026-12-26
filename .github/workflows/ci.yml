@@ -25,6 +25,10 @@ jobs:
             python-version: '3.8'
           - runner: 'ubuntu-24.04'
             python-version: '3.9'
+          - runner: 'macos-latest'
+            python-version: '3.14'
+          - runner: 'windows-latest'
+            python-version: '3.14'
 
     steps:
     - uses: actions/checkout@v7
