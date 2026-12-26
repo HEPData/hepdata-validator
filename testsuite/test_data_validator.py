@@ -36,7 +36,7 @@ def test_valid_yaml_file_v0(validator_v0, data_path):
     Tests the DataFileValidator V0 against a valid YAML
     """
 
-    assert 'schemas/0.1.0/data_schema.json' in validator_v0.default_schema_file
+    assert validator_v0.default_schema_file.endswith(os.path.join('schemas', '0.1.0', 'data_schema.json'))
 
     file = os.path.join(data_path, 'valid_file.yaml')
     is_valid = validator_v0.validate(file_path=file)
@@ -50,7 +50,7 @@ def test_valid_json_file_v0(validator_v0, data_path):
     Tests the DataFileValidator V0 against a valid JSON
     """
 
-    assert 'schemas/0.1.0/data_schema.json' in validator_v0.default_schema_file
+    assert validator_v0.default_schema_file.endswith(os.path.join('schemas', '0.1.0', 'data_schema.json'))
 
     file = os.path.join(data_path, 'valid_file.json')
     is_valid = validator_v0.validate(file_path=file)
@@ -301,7 +301,7 @@ def test_io_error_yaml_file_v1(validator_v1, data_path, capsys):
 
     assert is_valid is False
     out, err = capsys.readouterr()
-    assert out.strip() == f"error - There was a problem parsing the file.\n[Errno 2] No such file or directory: '{file}'"
+    assert out.strip() == f"error - There was a problem parsing the file.\n[Errno 2] No such file or directory: {file!r}"
 
 
 def test_file_with_zero_uncertainty_v1(validator_v1, data_path, capsys):
