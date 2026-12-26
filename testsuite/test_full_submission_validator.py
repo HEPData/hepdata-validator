@@ -246,6 +246,42 @@ def test_invalid_single_file_data_file(validator_v1, data_path, capsys):
     assert lines[1].strip().startswith("error - There should be at least one document matching the submission schema.")
 
 
+@pytest.mark.parametrize('separator', sorted({'/', os.sep}))
+def test_local_files_with_path_separator(validator_v1, tmp_path, separator):
+    submission = tmp_path / 'submission.yaml'
+    resource = f'images{separator}plot.png'
+    data_file = f'tables{separator}data.yaml'
+    submission.write_text(
+        "comment: test\n"
+        "additional_resources:\n"
+        f"- location: '{resource}'\n"
+        "  description: plot\n"
+        "- location: https://example.org/page\n"
+        "  description: link\n"
+        "---\n"
+        "name: Table 1\n"
+        "description: desc\n"
+        "keywords: []\n"
+        f"data_file: '{data_file}'\n"
+    )
+
+    assert not validator_v1.validate(directory=str(tmp_path))
+    errors = validator_v1.get_messages(str(submission))
+    assert [error.message for error in errors] == [
+        f"Location of 'additional_resources' file '{resource}' should not contain '{separator}'.",
+        f"Name of data_file '{data_file}' should not contain '{separator}'.",
+    ]
+
+
+@pytest.mark.parametrize('separator', sorted({'/', os.sep}))
+def test_single_yaml_table_name_with_path_separator(validator_v1, tmp_path, separator):
+    validator_v1.directory = str(tmp_path)
+    doc = {'name': f'Table 1{separator}A'}
+    validator_v1._create_data_files([doc])
+    assert doc['data_file'] == 'Table_1-A.yaml'
+    assert (tmp_path / doc['data_file']).is_file()
+
+
 def test_invalid_data_directory(validator_v1, data_path, capsys):
     dir = os.path.join(data_path, 'TestHEPSubmission_invalid')
     is_valid = validator_v1.validate(directory=dir)

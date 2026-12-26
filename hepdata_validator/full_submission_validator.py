@@ -17,6 +17,15 @@ from .data_file_validator import DataFileValidator
 
 INDIVIDUAL_FILE_SIZE_LIMIT = 10485760
 
+
+def _path_separator(name):
+    """Check for '/' even when the native path separator differs."""
+    for separator in ('/', os.sep):
+        if separator in name:
+            return separator
+    return None
+
+
 class SchemaType(Enum):
     SUBMISSION = 'submission'
     SINGLE_YAML = 'single file'
@@ -257,7 +266,7 @@ class FullSubmissionValidator(Validator):
             if not doc:
                 continue
             if 'name' in doc:
-                file_name = doc['name'].replace(' ', '_').replace('/', '-') + '.yaml'
+                file_name = doc['name'].replace(' ', '_').replace('/', '-').replace(os.sep, '-') + '.yaml'
                 doc['data_file'] = file_name
                 file_name = os.path.join(self.directory, file_name)
                 with open(file_name, 'w') as data_file:
@@ -283,9 +292,10 @@ class FullSubmissionValidator(Validator):
                 if not resource['location'].startswith(unchecked_prefixes):
                     location = os.path.join(self.directory, resource['location'])
                     self.included_files.append(location)
-                    if '/' in resource['location']:
+                    separator = _path_separator(resource['location'])
+                    if separator:
                         self._add_validation_message(
-                            file=self.submission_file_path, message=f"Location of 'additional_resources' file '{resource['location']}' should not contain '/'."
+                            file=self.submission_file_path, message=f"Location of 'additional_resources' file '{resource['location']}' should not contain '{separator}'."
                         )
                         is_valid_submission_doc = False
                     elif not os.path.isfile(location):
@@ -297,10 +307,10 @@ class FullSubmissionValidator(Validator):
         # Check for non-empty YAML documents with a 'data_file' key.
         if 'data_file' in doc:
 
-            # Check for presence of '/' in data_file value.
-            if '/' in doc['data_file']:
+            separator = _path_separator(doc['data_file'])
+            if separator:
                 self._add_validation_message(
-                    file=self.submission_file_path, message=f"Name of data_file '{doc['data_file']}' should not contain '/'."
+                    file=self.submission_file_path, message=f"Name of data_file '{doc['data_file']}' should not contain '{separator}'."
                 )
                 return False
 
