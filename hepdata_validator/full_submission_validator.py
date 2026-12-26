@@ -248,7 +248,7 @@ class FullSubmissionValidator(Validator):
 
     def _remove_temp_directory(self, s):
         if self.temp_directory:
-            return s.replace(self.temp_directory + '/', '')
+            return s.replace(self.temp_directory + os.sep, '')
         else:
             return s
 

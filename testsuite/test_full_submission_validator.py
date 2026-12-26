@@ -4,6 +4,8 @@ import pytest
 
 from hepdata_validator.full_submission_validator import FullSubmissionValidator, SchemaType
 
+from . import expected_submission_output
+
 
 @pytest.fixture(scope="module")
 def data_path():
@@ -28,16 +30,7 @@ def test_valid_submission_dir(validator_v1, data_path, capsys):
 
     validator_v1.print_valid_files()
     out, err = capsys.readouterr()
-    assert out == """	 {0}/submission.yaml is valid HEPData submission YAML.
-	 {0}/data1.yaml is valid HEPData data YAML.
-	 {0}/data2.yaml is valid HEPData data YAML.
-	 {0}/data3.yaml is valid HEPData data YAML.
-	 {0}/data4.yaml is valid HEPData data YAML.
-	 {0}/data5.yaml is valid HEPData data YAML.
-	 {0}/data6.yaml is valid HEPData data YAML.
-	 {0}/data7.yaml is valid HEPData data YAML.
-	 {0}/data8.yaml is valid HEPData data YAML.
-""".format(submission_dir)
+    assert out == expected_submission_output(submission_dir)
 
 
 def test_valid_submission_zip(validator_v1, data_path, capsys):
@@ -47,10 +40,7 @@ def test_valid_submission_zip(validator_v1, data_path, capsys):
 
     validator_v1.print_valid_files()
     out, err = capsys.readouterr()
-    lines = out.splitlines()
-    assert lines[0].strip() == "TestHEPSubmission/submission.yaml is valid HEPData submission YAML."
-    for i in list(range(1, 8)):
-        assert lines[i].strip() == f'TestHEPSubmission/data{i}.yaml is valid HEPData data YAML.'
+    assert out == expected_submission_output('TestHEPSubmission')
 
 
 def test_valid_single_yaml(validator_v1, data_path, capsys):
@@ -81,9 +71,11 @@ def test_valid_submission_dir_remote_schema(validator_v1, data_path, capsys):
 
     validator_v1.print_valid_files()
     out, err = capsys.readouterr()
-    assert out == """	 {0}/submission.yaml is valid HEPData submission YAML.
-	 {0}/valid_file_custom_remote.json is valid against schema https://scikit-hep.org/pyhf/schemas/1.0.0/workspace.json.
-""".format(submission_dir)
+    submission = os.path.join(submission_dir, 'submission.yaml')
+    data_file = os.path.join(submission_dir, 'valid_file_custom_remote.json')
+    assert out == f"""	 {submission} is valid HEPData submission YAML.
+	 {data_file} is valid against schema https://scikit-hep.org/pyhf/schemas/1.0.0/workspace.json.
+"""
 
 
 def test_valid_submission_dir_remote_schema_no_autoloading(data_path):
@@ -163,7 +155,7 @@ def test_missing_submission(validator_v1, data_path, capsys):
     is_valid = validator_v1.validate()
     assert not is_valid
     assert validator_v1.valid_files == {}
-    validator_v1.print_errors('./submission.yaml')
+    validator_v1.print_errors(os.path.join('.', 'submission.yaml'))
     out, err = capsys.readouterr()
     lines = out.splitlines()
     assert lines[0].strip() == "error - No submission.yaml file found in submission."
@@ -281,11 +273,11 @@ def test_invalid_data_directory(validator_v1, data_path, capsys):
     assert errors[expected_file_names[1]][0].message == "Missing data_file 'data3.yaml'."
     assert errors[expected_file_names[2]][0].message.startswith(f"""There was a problem parsing the file:
 		while parsing a block mapping
-		  in "{dir}/data8.yaml", line 1, column 1""")
+		  in "{expected_file_names[2]}", line 1, column 1""")
     # message differs depending on whether libyaml is used
     assert "did not find expected key" in errors[expected_file_names[2]][0].message or \
            "expected <block end>, but found '<block mapping start>'" in errors[expected_file_names[2]][0].message
-    assert errors[expected_file_names[2]][0].message.endswith(f'in "{dir}/data8.yaml", line 9, column 3')
+    assert errors[expected_file_names[2]][0].message.endswith(f'in "{expected_file_names[2]}", line 9, column 3')
     assert errors[expected_file_names[3]][0].message == "figFigure8B.png is not referenced in the submission."
     assert len(errors[expected_file_names[4]]) == 2
     assert errors[expected_file_names[4]][0].message == "._data10.yaml is not referenced in the submission."
@@ -322,11 +314,11 @@ def test_invalid_archive(validator_v1, data_path):#, capsys):
     assert errors[expected_file_names[1]][0].message == f"Missing data_file 'data3.yaml'."
     assert errors[expected_file_names[2]][0].message.startswith(f"""There was a problem parsing the file:
 		while parsing a block mapping
-		  in "{dir}/data8.yaml", line 1, column 1""")
+		  in "{expected_file_names[2]}", line 1, column 1""")
     # message differs depending on whether libyaml is used
     assert "did not find expected key" in errors[expected_file_names[2]][0].message or \
            "expected <block end>, but found '<block mapping start>'" in errors[expected_file_names[2]][0].message
-    assert errors[expected_file_names[2]][0].message.endswith(f'in "{dir}/data8.yaml", line 9, column 3')
+    assert errors[expected_file_names[2]][0].message.endswith(f'in "{expected_file_names[2]}", line 9, column 3')
     assert errors[expected_file_names[3]][0].message == f"figFigure8B.png is not referenced in the submission."
     assert len(errors[expected_file_names[4]]) == 2
     assert errors[expected_file_names[4]][0].message == f"._data10.yaml is not referenced in the submission."
@@ -375,7 +367,7 @@ def test_invalid_remote_schema(validator_v1, data_path, capsys):
     ]
     assert set(errors.keys()) == set(expected_file_names)
     assert errors[expected_file_names[0]][0].message == 'Remote schema https://hepdata.net/notarealproject/schemas/v0.0.0/thisisnotarealfile.json not found.'
-    assert errors[expected_file_names[1]][0].message == f"{submission_dir}/invalid_file_custom_remote.json is invalid against schema https://scikit-hep.org/pyhf/schemas/1.0.0/workspace.json."
+    assert errors[expected_file_names[1]][0].message == f"{expected_file_names[1]} is invalid against schema https://scikit-hep.org/pyhf/schemas/1.0.0/workspace.json."
 
     validator_v1.print_errors(file)
     out, err = capsys.readouterr()

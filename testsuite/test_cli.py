@@ -6,6 +6,9 @@ import pytest
 
 from hepdata_validator.cli import validate
 
+from . import expected_submission_output
+
+
 @pytest.fixture(scope="module")
 def data_path():
     base_dir = os.path.dirname(os.path.realpath(__file__))
@@ -21,28 +24,14 @@ def test_valid_submission_dir(data_path, cli_runner):
     submission_dir = os.path.join(data_path, 'TestHEPSubmission')
     result = cli_runner.invoke(validate, ['-d', submission_dir])
     assert result.exit_code == 0
-    assert result.output == """{0} is valid.
-	 {0}/submission.yaml is valid HEPData submission YAML.
-	 {0}/data1.yaml is valid HEPData data YAML.
-	 {0}/data2.yaml is valid HEPData data YAML.
-	 {0}/data3.yaml is valid HEPData data YAML.
-	 {0}/data4.yaml is valid HEPData data YAML.
-	 {0}/data5.yaml is valid HEPData data YAML.
-	 {0}/data6.yaml is valid HEPData data YAML.
-	 {0}/data7.yaml is valid HEPData data YAML.
-	 {0}/data8.yaml is valid HEPData data YAML.
-""".format(submission_dir)
+    assert result.output == f"{submission_dir} is valid.\n" + expected_submission_output(submission_dir)
 
 
 def test_valid_submission_zip(data_path, cli_runner):
     submission_zip = os.path.join(data_path, 'TestHEPSubmission.zip')
     result = cli_runner.invoke(validate, ['-a', submission_zip])
     assert result.exit_code == 0
-    lines = result.output.splitlines()
-    assert lines[0] == f"{submission_zip} is valid."
-    assert lines[1].endswith("/submission.yaml is valid HEPData submission YAML.")
-    for i in list(range(1, 8)):
-        assert lines[i+1].endswith(f'data{i}.yaml is valid HEPData data YAML.')
+    assert result.output == f"{submission_zip} is valid.\n" + expected_submission_output('TestHEPSubmission')
 
 
 def test_zip_without_submission_yaml(data_path, cli_runner, tmp_path, monkeypatch):
