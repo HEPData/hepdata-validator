@@ -117,18 +117,22 @@ class HTTPSchemaDownloader(SchemaDownloaderInterface):
 
         nodes = url.split("/")
 
-        try:
-            assert re.compile(r"https?:").match(nodes[0])
-            assert re.compile(r"[\w.-]+").match(nodes[2])
-            assert re.compile(r"[\w.-]+").match(nodes[3])
-            assert re.compile(r"schemas").match(nodes[4])
-            assert re.compile(r"v?\d+.\d+(.\d+)?").match(nodes[5])
-        except (AssertionError, IndexError):
+        if (
+            len(nodes) < 6
+            or not re.fullmatch(r"https?:", nodes[0])
+            or nodes[1] != ""
+            or not re.fullmatch(r"[\w.-]+", nodes[2])
+            or nodes[2] in (".", "..")
+            or not re.fullmatch(r"[\w.-]+", nodes[3])
+            or nodes[3] in (".", "..")
+            or nodes[4] != "schemas"
+            or not re.fullmatch(r"v?\d+\.\d+(?:\.\d+)?", nodes[5])
+        ):
             raise ValueError("Invalid remote schemas URL")
-        else:
-            self.org = nodes[2]
-            self.project = nodes[3]
-            self.version = nodes[5]
+
+        self.org = nodes[2]
+        self.project = nodes[3]
+        self.version = nodes[5]
 
     def _build_local_path(self, *paths):
         """
@@ -174,7 +178,10 @@ class HTTPSchemaDownloader(SchemaDownloaderInterface):
         :return: None.
         """
 
-        file_path = os.path.join(self.schemas_path, schema_name)
+        base_dir = os.path.realpath(self.schemas_path)
+        file_path = os.path.realpath(os.path.join(base_dir, schema_name))
+        if os.path.commonpath([base_dir, file_path]) != base_dir or file_path == base_dir:
+            raise ValueError(f"Invalid schema name: {schema_name}")
         file_folder = os.path.dirname(file_path)
 
         # Skip download if the file exist

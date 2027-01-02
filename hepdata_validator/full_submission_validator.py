@@ -359,7 +359,8 @@ class FullSubmissionValidator(Validator):
 
             # Just try to load YAML data file without validating schema.
             try:
-                contents = yaml.load(open(data_file_path, 'r'), Loader=YamlLoader)
+                with open(data_file_path, 'r') as data_file:
+                    contents = yaml.load(data_file, Loader=YamlLoader)
             except (OSError, yaml.YAMLError) as e:
                 problem_type = 'reading' if isinstance(e, OSError) else 'parsing'
                 self._add_validation_message(
