@@ -64,6 +64,12 @@ def get_patched_invalid_response(url):
         "https://testing.com/schemas/1.0.0",
         "https://testing.com/project/1.0.0",
         "https://testing.com/1.0.0",
+        "https:evil/notempty/testing.com/project/schemas/1.0.0",
+        "https://../project/schemas/1.0.0",
+        "https://testing.com/../schemas/1.0.0",
+        "https://testing.com/project/schemas_evil/1.0.0",
+        "https://testing.com/project/schemas/1a2",
+        "https://testing.com/project/schemas/1.0.0-extra",
     ],
 )
 def test_http_downloader_invalid_url(url):
@@ -165,3 +171,22 @@ def test_http_downloader_invalid_schema_folder(http_downloader, tmp_path, monkey
 
     with pytest.raises(OSError):
         http_downloader.save_locally(schema_name, schema_spec, overwrite=True)
+
+
+@pytest.mark.parametrize(
+    "bad_name",
+    [
+        "../escape.json",
+        "../../escape.json",
+        "/tmp/escape.json",
+        ".",
+        "",
+    ],
+)
+def test_http_downloader_save_rejects_path_traversal(http_downloader, tmp_path, monkeypatch, bad_name):
+    folder = tmp_path / "schemas"
+    folder.mkdir()
+    monkeypatch.setattr(http_downloader, "schemas_path", str(folder))
+
+    with pytest.raises(ValueError):
+        http_downloader.save_locally(bad_name, {"key": "val"}, overwrite=True)
